@@ -183,9 +183,18 @@ form { margin-top: 20px; }
 .members { border: 1px solid var(--outline-variant); border-radius: 12px; margin-bottom: 16px; }
 .members-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--outline-variant); }
 .members-list { max-height: 260px; overflow-y: auto; padding: 4px 16px; }
-.progress { position: fixed; inset: 0 0 auto; z-index: 100; height: 4px; overflow: hidden; background: var(--primary-container); }
-.progress span { position: absolute; inset: 0; width: 40%; background: var(--primary); animation: progress 1.2s ease-in-out infinite; }
-@keyframes progress { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+/* ===== แสดงการทำงานหลังกดปุ่ม ===== */
+.btn, .tab, .chip, .segmented button { position: relative; overflow: hidden; }
+.btn::after, .tab::after, .chip::after, .segmented button::after { content: ""; position: absolute; inset: 0; background: currentColor; opacity: 0; pointer-events: none; transition: opacity .45s; }
+.btn:active::after, .tab:active::after, .chip:active::after, .segmented button:active::after { opacity: .2; transition: none; }
+.btn.is-busy, .tab.is-busy { pointer-events: none; }
+.btn.is-busy::before, .tab.is-busy::before { content: ""; flex: none; width: 1.15em; height: 1.15em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; background: none; -webkit-mask: none; mask: none; animation: busy-spin .8s linear infinite; }
+@keyframes busy-spin { to { transform: rotate(360deg); } }
+.busy-bar { position: fixed; inset: 0 0 auto; z-index: 120; height: 4px; overflow: hidden; background: var(--primary-container); }
+.busy-bar span { position: absolute; inset: 0; width: 40%; background: var(--primary); animation: busy-bar 1.2s ease-in-out infinite; }
+@keyframes busy-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.busy-pill { position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%); z-index: 120; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 32px); padding: 12px 20px; border-radius: 24px; background: var(--on-surface); color: var(--surface); font-size: .9375rem; box-shadow: var(--elevation-3); pointer-events: none; }
+.busy-pill::before { content: ""; flex: none; width: 18px; height: 18px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: busy-spin .8s linear infinite; }
 .snackbar { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 90; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 32px); padding: 14px 20px; border-radius: 8px; background: var(--on-surface); color: var(--surface); box-shadow: var(--elevation-3); }
 .snackbar-error { background: var(--error); color: var(--on-error); }
 

@@ -1,5 +1,5 @@
 'use client'
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 const LEVELS = ['ปวช', 'ปวส', 'ป.ตรี'];
 
@@ -768,8 +768,34 @@ export default function Dashboard() {
     <button type="button" onClick={toggleDarkMode} className={`btn btn-icon ${isDarkMode ? 'i-light' : 'i-dark'}`} aria-label={isDarkMode ? 'ใช้ธีมสว่าง' : 'ใช้ธีมมืด'}></button>
   );
 
+  // แสดงการทำงาน: วงหมุนในปุ่มที่กด แถบด้านบน และข้อความบอกว่ากำลังทำอะไร
+  const lastButton = useRef<HTMLButtonElement | null>(null);
+  const [busyText, setBusyText] = useState('');
+  useEffect(() => {
+    const remember = (e: MouseEvent) => { lastButton.current = (e.target as HTMLElement).closest('button'); };
+    document.addEventListener('click', remember, true);
+    return () => document.removeEventListener('click', remember, true);
+  }, []);
+  useEffect(() => {
+    if (!loading) return;
+    const button = lastButton.current;
+    lastButton.current = null;
+    const label = button?.textContent?.trim() || '';
+    setBusyText(label === 'เข้าสู่ระบบ' ? 'กำลังเข้าสู่ระบบ...' : label === 'แก้ไข' ? 'กำลังบันทึกการแก้ไข...' : /^(บันทึก|ลบ)/.test(label) ? `กำลัง${label}...` : 'กำลังโหลดข้อมูล...');
+    button?.classList.add('is-busy');
+    button?.setAttribute('aria-busy', 'true');
+    return () => {
+      button?.classList.remove('is-busy');
+      button?.removeAttribute('aria-busy');
+      setBusyText('');
+    };
+  }, [loading]);
+
   const loader = loading && (
-    <div className="progress" role="status" aria-label="กำลังโหลด"><span></span></div>
+    <>
+      <div className="busy-bar"><span></span></div>
+      <div className="busy-pill" role="status">{busyText || 'กำลังโหลดข้อมูล...'}</div>
+    </>
   );
 
   const snackbar = toast.show && (
