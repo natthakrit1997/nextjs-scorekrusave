@@ -15,6 +15,16 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return <label className="field"><span>{label}</span>{children}</label>;
 }
 
+function Footer() {
+  return (
+    <footer className="footer">
+      <p>ผู้พัฒนาระบบ <strong>ครูณัฐกฤษฏ์ จันทร์รุ่งเรือง</strong></p>
+      <p>ครูประจำสาขาวิชาดิจิทัลกราฟิก ศิลปกรรมและเศรษฐกิจสร้างสรรค์</p>
+      <p>วิทยาลัยอาชีวศึกษานครปฐม</p>
+    </footer>
+  );
+}
+
 function LevelSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <Field label="ระดับชั้น">
@@ -830,6 +840,7 @@ export default function Dashboard() {
             </>
           )}
         </main>
+        <Footer />
       </>
     );
   }
@@ -851,6 +862,7 @@ export default function Dashboard() {
             </form>
           </section>
         </main>
+        <Footer />
       </>
     );
   }
@@ -1082,6 +1094,7 @@ export default function Dashboard() {
           )}
         </section>
       </main>
+      <Footer />
     </>
   );
 }
