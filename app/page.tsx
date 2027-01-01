@@ -1,5 +1,67 @@
 'use client'
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
+
+const LEVELS = ['ปวช', 'ปวส', 'ป.ตรี'];
+
+const TABS = [
+  { id: 'students', label: 'นักเรียน', icon: 'i-group' },
+  { id: 'subjects', label: 'วิชา', icon: 'i-book' },
+  { id: 'assignments', label: 'งาน', icon: 'i-task' },
+  { id: 'scores', label: 'คะแนน', icon: 'i-grade' },
+  { id: 'reports', label: 'รายงาน', icon: 'i-print' },
+];
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <label className="field"><span>{label}</span>{children}</label>;
+}
+
+function LevelSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <Field label="ระดับชั้น">
+      <select required value={value} onChange={e => onChange(e.target.value)}>
+        <option value="">เลือกระดับชั้น</option>
+        {LEVELS.map(l => <option key={l} value={l}>{l}</option>)}
+      </select>
+    </Field>
+  );
+}
+
+function SubjectSelect({ value, onChange, items, disabled }: { value: string; onChange: (v: string) => void; items: any[]; disabled: boolean }) {
+  return (
+    <Field label="รายวิชา">
+      <select required value={value} disabled={disabled} onChange={e => onChange(e.target.value)}>
+        <option value="">{disabled ? 'เลือกระดับชั้นก่อน' : 'เลือกรายวิชา'}</option>
+        {items.map((s: any, i: number) => <option key={i} value={s.Subject}>{s.Subject}</option>)}
+      </select>
+    </Field>
+  );
+}
+
+// กล่องให้คะแนน: พิมพ์เองหรือแตะตัวเลข แล้วแปลงเป็นคะแนนเก็บ
+function ScorePicker({ title, maxScore, raw, rawMaxText, onRaw, onRawMax }: { title: string; maxScore: number; raw: string; rawMaxText: string; onRaw: (v: string) => void; onRawMax: (v: string) => void }) {
+  const rawMax = Number(rawMaxText || maxScore);
+  const isScaled = rawMax !== maxScore;
+  const btnCount = Math.max(0, Math.min(Math.floor(rawMax) || 0, 50));
+  return (
+    <div className="picker">
+      <h4>{title}</h4>
+      <p className="muted">คะแนนเก็บ {maxScore}</p>
+      <div className="picker-inputs">
+        <Field label="ได้"><input type="number" step="any" inputMode="decimal" value={raw} onChange={e => onRaw(e.target.value)} /></Field>
+        <span aria-hidden="true">/</span>
+        <Field label="เต็มตอนตรวจ"><input type="number" step="any" inputMode="decimal" value={rawMaxText || String(maxScore)} onChange={e => onRawMax(e.target.value)} /></Field>
+      </div>
+      {isScaled && raw && (
+        <p className="badge badge-ok">บันทึกเป็น {Number(((Number(raw) / (rawMax || 1)) * maxScore).toFixed(2))} / {maxScore} คะแนน</p>
+      )}
+      <div className="picker-chips">
+        {[...Array(btnCount + 1).keys()].map(val => (
+          <button key={val} type="button" aria-pressed={raw === String(val)} onClick={() => onRaw(String(val))} className="chip">{val}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const API_URL = "https://script.google.com/macros/s/AKfycbwigSuwpf6tU5EOQr6o2Nqk4Di9-WfUNtq69Zhsi2LK-8E7C1MNxBTAQJL63bCignv65A/exec"; 
@@ -672,18 +734,6 @@ export default function Dashboard() {
     }
   }, [groupScoreForm.workName, groupWorks, scoreMode]);
 
-  const theme = {
-    bg: isDarkMode ? "bg-gray-900 text-gray-100" : "bg-gray-50 text-gray-800",
-    card: isDarkMode ? "bg-gray-800 border-gray-700 shadow-lg" : "bg-white border-gray-100 shadow-sm",
-    input: isDarkMode ? "bg-gray-700 border-gray-600 text-white focus:ring-blue-400 disabled:bg-gray-900 disabled:text-gray-500" : "bg-white border-gray-200 text-gray-800 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-400",
-    textMuted: isDarkMode ? "text-gray-400" : "text-gray-500",
-    tableHead: isDarkMode ? "bg-gray-900 text-gray-300 border-gray-700" : "bg-gray-50 text-gray-600 border-gray-200",
-    tableRow: isDarkMode ? "border-gray-700 hover:bg-gray-700/50" : "border-gray-100 hover:bg-gray-50",
-    buttonTabActive: isDarkMode ? "bg-blue-600/20 text-blue-400" : "bg-blue-50 text-blue-700",
-    buttonTabInactive: isDarkMode ? "text-gray-400 hover:bg-gray-700 hover:text-gray-200" : "text-gray-500 hover:bg-gray-50 hover:text-gray-700",
-    primaryButton: "w-full bg-blue-600 text-white font-medium rounded-full p-3 hover:bg-blue-700 transition disabled:opacity-50 shadow-md hover:shadow-lg",
-  };
-
   const getGroupedScores = () => {
     return studentScores.reduce((acc, curr) => {
       if (!acc[curr.Subject]) { acc[curr.Subject] = { teacher: curr.TeacherName, scores: [], total: 0 }; }
@@ -693,503 +743,345 @@ export default function Dashboard() {
     }, {} as Record<string, { teacher: string, scores: any[], total: number }>);
   };
 
-  const NetworkStatus = () => {
-    if (!isOnline) return <div className="flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 bg-red-100 text-red-600 rounded-full border border-red-200"><span className="animate-pulse">🔴</span> ออฟไลน์</div>;
-    if (netSpeed === null) return <div className="flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 bg-green-100 text-green-600 rounded-full border border-green-200">🟢 ออนไลน์</div>;
-    let colorStyle = isDarkMode ? "bg-green-900/30 text-green-400 border-gray-700" : "bg-green-50 text-green-600 border-green-200";
-    let icon = "🟢";
-    if (netSpeed < 1) { colorStyle = isDarkMode ? "bg-red-900/30 text-red-400 border-gray-700" : "bg-red-50 text-red-600 border-red-200"; icon = "🔴"; }
-    else if (netSpeed < 5) { colorStyle = isDarkMode ? "bg-yellow-900/30 text-yellow-500 border-gray-700" : "bg-yellow-50 text-yellow-600 border-yellow-200"; icon = "🟡"; }
-    return (
-      <div className={`flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 rounded-full border transition-colors ${colorStyle}`}><span>{icon}</span> {netSpeed} Mbps</div>
-    );
-  };
+  // ใช้ธีมกับทั้งหน้า รวมพื้นหลังนอกกรอบ
+  useEffect(() => {
+    document.documentElement.dataset.theme = isDarkMode ? 'dark' : 'light';
+  }, [isDarkMode]);
 
-  const ToastNotification = () => {
-    if (!toast.show) return null;
-    return (
-      <div className="fixed top-6 right-6 z-[60] animate-bounce">
-        <div className={`px-6 py-4 rounded-2xl shadow-xl flex items-center gap-3 border ${toast.type === 'success' ? 'bg-green-500 border-green-400 text-white' : 'bg-red-500 border-red-400 text-white'}`}>
-          <span className="text-xl">{toast.type === 'success' ? '✅' : '❌'}</span>
-          <p className="font-medium text-lg">{toast.message}</p>
-        </div>
-      </div>
-    );
-  };
+  const networkStatus = (() => {
+    if (!isOnline) return <span className="badge badge-error i-wifioff">ออฟไลน์</span>;
+    const tone = netSpeed !== null && netSpeed < 1 ? 'badge-error' : netSpeed !== null && netSpeed < 5 ? 'badge-warn' : 'badge-ok';
+    return <span className={`badge ${tone} i-wifi`}>{netSpeed === null ? 'ออนไลน์' : `${netSpeed} Mbps`}</span>;
+  })();
 
-  const FullPageLoader = () => {
-    if (!loading) return null;
-    return (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm transition-opacity">
-        <div className={`p-8 rounded-3xl shadow-2xl flex flex-col items-center border ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-white'}`}>
-          <div className="w-14 h-14 border-4 border-gray-200 border-t-blue-600 rounded-full animate-spin mb-4"></div>
-          <p className={`font-bold text-lg animate-pulse ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}>กำลังประมวลผลข้อมูล...</p>
-        </div>
+  const themeButton = (
+    <button type="button" onClick={toggleDarkMode} className={`btn btn-icon ${isDarkMode ? 'i-light' : 'i-dark'}`} aria-label={isDarkMode ? 'ใช้ธีมสว่าง' : 'ใช้ธีมมืด'}></button>
+  );
+
+  const loader = loading && (
+    <div className="progress" role="status" aria-label="กำลังโหลด"><span></span></div>
+  );
+
+  const snackbar = toast.show && (
+    <div className={`snackbar ${toast.type === 'success' ? 'i-check' : 'snackbar-error i-error'}`} role="status">{toast.message}</div>
+  );
+
+  const appBar = (subtitle: string, action: React.ReactNode) => (
+    <header className="appbar">
+      <img src="/logo.png" alt="" className="logo" onError={(e) => e.currentTarget.style.display = 'none'} />
+      <div className="appbar-title">
+        <h1>Krusave Score Hub</h1>
+        <p>{subtitle}</p>
       </div>
-    );
-  };
+      <span className="net">{networkStatus}</span>
+      {themeButton}
+      {action}
+    </header>
+  );
 
   if (appMode === 'student') {
     const groupedScores = getGroupedScores();
-    const hasScores = Object.keys(groupedScores).length > 0;
+    const subjectNames = Object.keys(groupedScores);
     return (
-      <div className={`min-h-screen p-6 lg:p-10 font-sans transition-colors duration-300 relative ${theme.bg}`}>
-        <FullPageLoader />
-        <div className="max-w-4xl mx-auto space-y-8 relative z-10">
-          <header className={`flex flex-col sm:flex-row justify-between items-start sm:items-center p-6 rounded-3xl border gap-4 transition-colors duration-300 ${theme.card}`}>
-            <div className="flex items-center gap-4">
-              <img src="/logo.png" alt="Logo" className="w-12 h-12 sm:w-14 sm:h-14 object-contain drop-shadow-sm" onError={(e) => e.currentTarget.style.display = 'none'} />
-              <div>
-                <h1 className={`text-xl sm:text-2xl font-bold ${isDarkMode ? 'text-blue-400' : 'text-blue-700'}`}>Krusave Score Hub</h1>
-                <p className={`text-sm mt-1 ${theme.textMuted}`}>ระบบตรวจสอบคะแนนออนไลน์</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <NetworkStatus />
-              <button onClick={toggleDarkMode} className={`p-2.5 rounded-full border transition-colors ${isDarkMode ? 'bg-gray-700 border-gray-600 text-yellow-300' : 'bg-white border-gray-200 text-gray-600'}`}>{isDarkMode ? '🌙' : '☀️'}</button>
-              <button onClick={() => setAppMode('login')} className={`text-sm py-2 px-4 rounded-full font-medium transition-colors ${isDarkMode ? 'bg-gray-700 text-gray-200 hover:bg-gray-600' : 'bg-blue-50 text-blue-700 hover:bg-blue-100'}`}>สำหรับครูผู้สอน</button>
-            </div>
-          </header>
-          <div className={`p-8 rounded-3xl border text-center transition-colors duration-300 ${theme.card}`}>
-            <h2 className="text-xl font-semibold mb-2">ตรวจสอบคะแนนของฉัน</h2>
-            <p className={`text-sm mb-6 ${theme.textMuted}`}>กรอกรหัสนักเรียนเพื่อดูสรุปผลคะแนนแยกตามรายวิชา</p>
-            <form onSubmit={handleSearch} className="max-w-md mx-auto flex flex-col sm:flex-row gap-3">
-              <input type="text" placeholder="รหัสนักเรียน..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} required className={`flex-1 border rounded-full px-5 py-3 outline-none text-center sm:text-left text-lg transition-colors ${theme.input}`} />
-              <button type="submit" disabled={loading} className="bg-blue-600 text-white font-medium rounded-full px-8 py-3 hover:bg-blue-700 transition disabled:opacity-50 shadow-md">ค้นหา</button>
+      <>
+        {loader}
+        {appBar('ตรวจสอบคะแนนออนไลน์', <button type="button" onClick={() => setAppMode('login')} aria-label="สำหรับครู" className="btn btn-text i-teacher"><span className="label-md">สำหรับครู</span></button>)}
+        <main className="page page-narrow">
+          <section className="card">
+            <h2>ดูคะแนนของฉัน</h2>
+            <p className="muted">กรอกรหัสนักเรียนเพื่อดูคะแนนทุกวิชา</p>
+            <form onSubmit={handleSearch} className="search-form">
+              <Field label="รหัสนักเรียน">
+                <input type="text" inputMode="numeric" autoComplete="off" placeholder="เช่น 68200000001" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} required />
+              </Field>
+              <button type="submit" disabled={loading} className="btn i-search">ดูคะแนน</button>
             </form>
-          </div>
+          </section>
+
           {searchedStudent && (
-            <div className={`p-6 rounded-3xl border transition-colors duration-300 ${theme.card}`}>
-              <div className={`mb-8 p-5 rounded-2xl border flex flex-col md:flex-row justify-between md:items-center ${isDarkMode ? 'bg-blue-900/20 border-blue-800/30' : 'bg-blue-50 border-blue-100'}`}>
-                <div>
-                  <h3 className="text-xl font-bold">{searchedStudent.Name}</h3>
-                  <p className={`text-sm mt-1 ${isDarkMode ? 'text-blue-300' : 'text-gray-600'}`}>รหัส: {searchedStudent.StudentID} | ระดับชั้น: {searchedStudent.ClassLevel}</p>
-                </div>
-              </div>
-              {!hasScores ? (
-                <div className={`text-center p-10 rounded-2xl border ${isDarkMode ? 'border-gray-700 text-gray-400' : 'border-gray-200 text-gray-500'}`}>ยังไม่มีข้อมูลคะแนนในระบบสำหรับรหัสนักเรียนนี้</div>
-              ) : (
-                <div className="space-y-6">
-                  {Object.keys(groupedScores).map((subject: string) => (
-                    <div key={subject} className={`overflow-hidden rounded-2xl border ${isDarkMode ? 'border-gray-700' : 'border-gray-200'}`}>
-                      <div className={`p-4 sm:p-5 flex justify-between items-center border-b ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-gray-50 border-gray-200'}`}>
-                        <div>
-                          <h4 className="font-bold text-lg text-blue-500">{subject}</h4>
-                          <p className={`text-xs mt-1 ${theme.textMuted}`}>ครูผู้สอน: {groupedScores[subject].teacher}</p>
-                        </div>
-                        <div className="text-right bg-blue-100 dark:bg-blue-900/30 px-4 py-2 rounded-xl border border-blue-200 dark:border-blue-800">
-                          <span className={`text-xs block ${isDarkMode ? 'text-blue-300' : 'text-blue-700'}`}>คะแนนรวม</span>
-                          <span className="font-bold text-2xl text-blue-600 dark:text-blue-400">
-                            {groupedScores[subject].total} <span className="text-lg">({getGrade(groupedScores[subject].total)})</span>
-                          </span>
-                        </div>
+            <>
+              <section className="note note-primary student">
+                <strong>{searchedStudent.Name}</strong>
+                <span>รหัส {searchedStudent.StudentID} · ชั้น {searchedStudent.ClassLevel}</span>
+              </section>
+              {subjectNames.length === 0 && <p className="card empty">ยังไม่มีคะแนนของรหัสนี้</p>}
+              {subjectNames.map(subject => {
+                const g = groupedScores[subject];
+                return (
+                  <section key={subject} className="card">
+                    <div className="subject-head">
+                      <div>
+                        <h3>{subject}</h3>
+                        <p className="muted">ครูผู้สอน {g.teacher}</p>
                       </div>
-                      <table className="w-full text-left border-collapse">
-                        <tbody className="text-sm">
-                          {groupedScores[subject].scores.map((row: any, idx: number) => (
-                            <tr key={idx} className={`border-b last:border-0 transition-colors ${theme.tableRow}`}>
-                              <td className={`p-4 ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>{row.WorkName}</td>
-                              <td className="p-4 text-right font-bold w-24">{row.Score}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                      <dl className="totals">
+                        <div><dt>คะแนนรวม</dt><dd>{Number(g.total.toFixed(2))}</dd></div>
+                        <div><dt>เกรด</dt><dd>{getGrade(g.total)}</dd></div>
+                      </dl>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                    <ul className="score-list">
+                      {g.scores.map((row: any, idx: number) => (
+                        <li key={idx}><span>{row.WorkName}</span><strong>{row.Score}</strong></li>
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+            </>
           )}
-        </div>
-      </div>
+        </main>
+      </>
     );
   }
 
   if (appMode === 'login') {
     return (
-      <div className={`min-h-screen flex items-center justify-center p-4 font-sans relative transition-colors duration-300 ${theme.bg}`}>
-        <FullPageLoader />
-        <button onClick={() => setAppMode('student')} className={`absolute top-6 left-6 text-sm font-medium transition-colors ${theme.textMuted} hover:text-blue-500`}>← กลับไปหน้านักเรียน</button>
-        <div className="absolute top-6 right-6 flex items-center gap-3">
-          <NetworkStatus />
-          <button onClick={toggleDarkMode} className={`p-2.5 rounded-full border transition-colors ${isDarkMode ? 'bg-gray-700 border-gray-600 text-yellow-300' : 'bg-white border-gray-200 text-gray-600'}`}>{isDarkMode ? '🌙' : '☀️'}</button>
-        </div>
-        <div className={`p-10 rounded-3xl border w-full max-w-md transition-colors duration-300 relative z-10 ${theme.card}`}>
-          <div className="text-center mb-8">
-            <img src="/logo.png" alt="Logo" className="w-20 h-20 sm:w-24 sm:h-24 object-contain mx-auto mb-4 drop-shadow-md" onError={(e) => e.currentTarget.style.display = 'none'} />
-            <h1 className="text-3xl font-bold mb-2">เข้าสู่ระบบ</h1>
-            <p className={`text-sm ${theme.textMuted}`}>สำหรับครูผู้สอนเพื่อจัดการข้อมูล</p>
-          </div>
-          {errorMsg && <div className="bg-red-50 text-red-600 p-4 rounded-2xl text-sm mb-6 text-center border border-red-100">{errorMsg}</div>}
-          <form onSubmit={handleLoginSubmit} className="space-y-5">
-            <input type="text" placeholder="Username" required onChange={(e) => setLoginData({...loginData, username: e.target.value})} className={`w-full border rounded-2xl px-5 py-3.5 outline-none transition-colors ${theme.input}`} />
-            <input type="password" placeholder="Password" required onChange={(e) => setLoginData({...loginData, password: e.target.value})} className={`w-full border rounded-2xl px-5 py-3.5 outline-none transition-colors ${theme.input}`} />
-            <button type="submit" disabled={loading} className={theme.primaryButton}>เข้าสู่ระบบ</button>
-          </form>
-        </div>
-      </div>
+      <>
+        {loader}
+        {appBar('สำหรับครูผู้สอน', <button type="button" onClick={() => setAppMode('student')} aria-label="หน้านักเรียน" className="btn btn-text i-back"><span className="label-md">หน้านักเรียน</span></button>)}
+        <main className="page page-narrow">
+          <section className="card login">
+            <h2>เข้าสู่ระบบครูผู้สอน</h2>
+            <p className="muted">เพื่อจัดการรายชื่อ วิชา งาน และคะแนน</p>
+            {errorMsg && <p className="note note-error" role="alert">{errorMsg}</p>}
+            <form onSubmit={handleLoginSubmit}>
+              <Field label="ชื่อผู้ใช้"><input type="text" required autoComplete="username" autoCapitalize="none" value={loginData.username} onChange={(e) => setLoginData({...loginData, username: e.target.value})} /></Field>
+              <Field label="รหัสผ่าน"><input type="password" required autoComplete="current-password" value={loginData.password} onChange={(e) => setLoginData({...loginData, password: e.target.value})} /></Field>
+              <button type="submit" disabled={loading} className="btn btn-block">เข้าสู่ระบบ</button>
+            </form>
+          </section>
+        </main>
+      </>
     );
   }
 
+  const formTitle = activeTab === 'students' ? 'เพิ่มนักเรียนใหม่'
+    : activeTab === 'subjects' ? 'เพิ่มรายวิชาใหม่'
+    : activeTab === 'assignments' ? 'เพิ่มชิ้นงานใหม่'
+    : activeTab === 'reports' ? 'พิมพ์รายงานสรุปผล'
+    : scoreMode === 'individual' ? 'ให้คะแนนรายบุคคล' : 'ให้คะแนนกลุ่ม';
+
+  const listTitle = activeTab === 'students' ? 'รายชื่อนักเรียนทั้งหมด (ส่วนกลาง)'
+    : activeTab === 'subjects' ? 'วิชาของฉัน'
+    : activeTab === 'assignments' ? (assignmentForm.subject ? `ชิ้นงานของวิชา: ${assignmentForm.subject}` : 'ชิ้นงานทั้งหมดของฉัน')
+    : activeTab === 'reports' ? (reportForm.subject ? `ตัวอย่างคะแนนวิชา: ${reportForm.subject}` : 'ตัวอย่างข้อมูลคะแนน')
+    : scoreMode === 'individual' && scoreForm.subject ? `คะแนนของวิชา: ${scoreForm.subject}`
+    : scoreMode === 'group' && groupScoreForm.subject ? `คะแนนของวิชา: ${groupScoreForm.subject}` : 'คะแนนล่าสุดของฉัน';
+
+  const rowCount = activeTab === 'students' ? tableStudents.length
+    : activeTab === 'subjects' ? tableMySubjects.length
+    : activeTab === 'assignments' ? filteredTableAssignments.length : filteredTableScores.length;
+
+  const groupWork = groupWorks.find(w => w.WorkName === groupScoreForm.workName);
+
   return (
-    <div className={`min-h-screen p-6 lg:p-10 font-sans transition-colors duration-300 relative ${theme.bg}`}>
-      <ToastNotification />
-      <FullPageLoader />
-      <div className="max-w-6xl mx-auto space-y-6 relative z-10">
-        <header className={`flex flex-col sm:flex-row justify-between items-start sm:items-center p-6 rounded-3xl border gap-4 transition-colors duration-300 ${theme.card}`}>
-          <div className="flex items-center gap-4">
-            <img src="/logo.png" alt="Logo" className="w-12 h-12 sm:w-14 sm:h-14 object-contain drop-shadow-sm" onError={(e) => e.currentTarget.style.display = 'none'} />
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold">Krusave Score Hub <span className="text-blue-500">(Admin)</span></h1>
-              <p className={`text-sm mt-1 ${theme.textMuted}`}>ยินดีต้อนรับ, {teacherName}</p>
+    <>
+      {loader}
+      {snackbar}
+      {appBar(`ครูผู้สอน: ${teacherName}`, <button type="button" onClick={handleLogout} className="btn btn-text i-logout" aria-label="ออกจากระบบ"><span className="label-md">ออกจากระบบ</span></button>)}
+
+      <nav className="tabs main-nav" aria-label="เมนูครู">
+        {TABS.map(tab => (
+          <button key={tab.id} type="button" aria-current={activeTab === tab.id ? 'page' : undefined} onClick={() => setActiveTab(tab.id)} className={`tab ${tab.icon} ${activeTab === tab.id ? 'active' : ''}`}>{tab.label}</button>
+        ))}
+      </nav>
+
+      <main className="page split">
+        <section className="card form-pane">
+          {activeTab === 'scores' && (
+            <div className="segmented" role="group" aria-label="วิธีให้คะแนน">
+              <button type="button" aria-pressed={scoreMode === 'individual'} onClick={() => setScoreMode('individual')} className="i-person">รายบุคคล</button>
+              <button type="button" aria-pressed={scoreMode === 'group'} onClick={() => setScoreMode('group')} className="i-groups">รายกลุ่ม</button>
             </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <NetworkStatus />
-            <button onClick={toggleDarkMode} className={`p-2.5 rounded-full border transition-colors ${isDarkMode ? 'bg-gray-700 border-gray-600 text-yellow-300' : 'bg-white border-gray-200 text-gray-600'}`}>{isDarkMode ? '🌙' : '☀️'}</button>
-            <button onClick={handleLogout} className={`text-sm py-2 px-4 rounded-full font-medium transition-colors ${isDarkMode ? 'bg-gray-700 text-gray-200 hover:bg-gray-600' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'}`}>ออกจากระบบ</button>
-          </div>
-        </header>
+          )}
+          <h2>{formTitle}</h2>
 
-        <div className={`flex space-x-1 p-1.5 rounded-full border overflow-x-auto transition-colors duration-300 ${theme.card}`}>
-          {['students', 'subjects', 'assignments', 'scores', 'reports'].map((tab) => (
-            <button key={tab} onClick={() => setActiveTab(tab)} className={`flex-1 py-3 px-4 rounded-full text-sm font-medium transition whitespace-nowrap ${activeTab === tab ? theme.buttonTabActive : theme.buttonTabInactive}`}>
-              {tab === 'students' ? '👨‍🎓 นักเรียน' : tab === 'subjects' ? '📖 วิชา' : tab === 'assignments' ? '📚 งาน' : tab === 'scores' ? '📝 คะแนน' : '🖨️ ออกรายงาน'}
-            </button>
-          ))}
-        </div>
+          {activeTab === 'students' && (
+            <form onSubmit={(e) => { e.preventDefault(); submitData('addStudent', studentForm, () => setStudentForm({studentId:'', name:'', classLevel:''})); }}>
+              <LevelSelect value={studentForm.classLevel} onChange={v => setStudentForm({...studentForm, classLevel: v})} />
+              <Field label="รหัสนักเรียน"><input type="text" inputMode="numeric" value={studentForm.studentId} onChange={e => setStudentForm({...studentForm, studentId: e.target.value})} required /></Field>
+              <Field label="ชื่อ-นามสกุล"><input type="text" value={studentForm.name} onChange={e => setStudentForm({...studentForm, name: e.target.value})} required /></Field>
+              <button type="submit" disabled={loading} className="btn btn-block">บันทึกนักเรียน</button>
+            </form>
+          )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className={`p-6 rounded-3xl border h-fit transition-colors duration-300 ${theme.card}`}>
-            
-            {activeTab === 'scores' && (
-              <div className={`flex gap-2 mb-6 p-1.5 rounded-2xl ${isDarkMode ? 'bg-gray-700' : 'bg-gray-100'}`}>
-                <button type="button" onClick={() => setScoreMode('individual')} className={`flex-1 py-2 rounded-xl text-sm font-bold transition-all ${scoreMode === 'individual' ? (isDarkMode ? 'bg-gray-600 text-blue-400 shadow' : 'bg-white text-blue-600 shadow') : (isDarkMode ? 'text-gray-400 hover:text-gray-200' : 'text-gray-500 hover:text-gray-700')}`}>👤 รายบุคคล</button>
-                <button type="button" onClick={() => setScoreMode('group')} className={`flex-1 py-2 rounded-xl text-sm font-bold transition-all ${scoreMode === 'group' ? (isDarkMode ? 'bg-gray-600 text-blue-400 shadow' : 'bg-white text-blue-600 shadow') : (isDarkMode ? 'text-gray-400 hover:text-gray-200' : 'text-gray-500 hover:text-gray-700')}`}>👥 รายกลุ่ม</button>
-              </div>
-            )}
+          {activeTab === 'subjects' && (
+            <form onSubmit={(e) => { e.preventDefault(); submitData('addSubject', subjectForm, () => setSubjectForm({classLevel:'', subject:''})); }}>
+              <LevelSelect value={subjectForm.classLevel} onChange={v => setSubjectForm({...subjectForm, classLevel: v})} />
+              <Field label="ชื่อรายวิชา"><input type="text" value={subjectForm.subject} onChange={e => setSubjectForm({...subjectForm, subject: e.target.value})} required /></Field>
+              <button type="submit" disabled={loading} className="btn btn-block">บันทึกรายวิชา</button>
+            </form>
+          )}
 
-            <h2 className="text-lg font-semibold mb-5">
-              {activeTab === 'students' ? 'เพิ่มนักเรียนใหม่' 
-                : activeTab === 'subjects' ? 'เพิ่มรายวิชาใหม่' 
-                : activeTab === 'assignments' ? 'เพิ่มชิ้นงานใหม่' 
-                : activeTab === 'reports' ? 'พิมพ์รายงานสรุปผล' 
-                : (scoreMode === 'individual' ? 'ให้คะแนน (1 คน / หลายงาน)' : 'ให้คะแนนกลุ่ม (หลายคน / 1 งาน)')}
-            </h2>
-            
-            {activeTab === 'students' && (
-              <form onSubmit={(e) => { e.preventDefault(); submitData('addStudent', studentForm, () => setStudentForm({studentId:'', name:'', classLevel:''})); }} className="space-y-4">
-                <select required value={studentForm.classLevel} onChange={e => setStudentForm({...studentForm, classLevel: e.target.value})} className={`w-full border rounded-2xl px-4 py-3 outline-none ${theme.input}`}>
-                  <option value="">-- เลือกระดับชั้น --</option><option value="ปวช">ปวช</option><option value="ปวส">ปวส</option><option value="ป.ตรี">ป.ตรี</option>
-                </select>
-                <input type="text" placeholder="รหัสนักเรียน" value={studentForm.studentId} onChange={e => setStudentForm({...studentForm, studentId: e.target.value})} required className={`w-full border rounded-2xl px-4 py-3 outline-none ${theme.input}`} />
-                <input type="text" placeholder="ชื่อ-นามสกุล" value={studentForm.name} onChange={e => setStudentForm({...studentForm, name: e.target.value})} required className={`w-full border rounded-2xl px-4 py-3 outline-none ${theme.input}`} />
-                <button type="submit" disabled={loading} className={theme.primaryButton}>บันทึกนักเรียน</button>
-              </form>
-            )}
+          {activeTab === 'assignments' && (
+            <form onSubmit={(e) => { e.preventDefault(); submitData('addAssignment', assignmentForm, () => setAssignmentForm({classLevel:'', subject:'', workName:'', maxScore:''})); }}>
+              <LevelSelect value={assignmentForm.classLevel} onChange={v => setAssignmentForm({...assignmentForm, classLevel: v, subject: ''})} />
+              <SubjectSelect value={assignmentForm.subject} disabled={!assignmentForm.classLevel} items={subjectsForAssignmentForm} onChange={v => setAssignmentForm({...assignmentForm, subject: v})} />
+              <Field label="ชื่อชิ้นงาน"><input type="text" value={assignmentForm.workName} onChange={e => setAssignmentForm({...assignmentForm, workName: e.target.value})} required /></Field>
+              <Field label="คะแนนเก็บ (คะแนนเต็ม)"><input type="number" placeholder="เช่น 10" value={assignmentForm.maxScore} onChange={e => setAssignmentForm({...assignmentForm, maxScore: e.target.value})} required /></Field>
+              <button type="submit" disabled={loading} className="btn btn-block">บันทึกชิ้นงาน</button>
+            </form>
+          )}
 
-            {activeTab === 'subjects' && (
-              <form onSubmit={(e) => { e.preventDefault(); submitData('addSubject', subjectForm, () => setSubjectForm({classLevel:'', subject:''})); }} className="space-y-4">
-                <select required value={subjectForm.classLevel} onChange={e => setSubjectForm({...subjectForm, classLevel: e.target.value})} className={`w-full border rounded-2xl px-4 py-3 outline-none ${theme.input}`}>
-                  <option value="">-- เลือกระดับชั้น --</option><option value="ปวช">ปวช</option><option value="ปวส">ปวส</option><option value="ป.ตรี">ป.ตรี</option>
-                </select>
-                <input type="text" placeholder="ชื่อรายวิชา" value={subjectForm.subject} onChange={e => setSubjectForm({...subjectForm, subject: e.target.value})} required className={`w-full border rounded-2xl px-4 py-3 outline-none ${theme.input}`} />
-                <button type="submit" disabled={loading} className={theme.primaryButton}>บันทึกรายวิชา</button>
-              </form>
-            )}
-
-            {activeTab === 'assignments' && (
-              <form onSubmit={(e) => { e.preventDefault(); submitData('addAssignment', assignmentForm, () => setAssignmentForm({classLevel:'', subject:'', workName:'', maxScore:''})); }} className="space-y-4">
-                <select required value={assignmentForm.classLevel} onChange={e => setAssignmentForm({...assignmentForm, classLevel: e.target.value, subject: ''})} className={`w-full border rounded-2xl px-4 py-3 outline-none ${theme.input}`}>
-                  <option value="">-- เลือกระดับชั้น --</option><option value="ปวช">ปวช</option><option value="ปวส">ปวส</option><option value="ป.ตรี">ป.ตรี</option>
-                </select>
-                <select required value={assignmentForm.subject} disabled={!assignmentForm.classLevel} onChange={e => setAssignmentForm({...assignmentForm, subject: e.target.value})} className={`w-full border rounded-2xl px-4 py-3 outline-none ${theme.input}`}>
-                  <option value="">-- เลือกรายวิชา --</option>
-                  {subjectsForAssignmentForm.map((s: any, i: number) => <option key={i} value={s.Subject}>{s.Subject}</option>)}
-                </select>
-                <input type="text" placeholder="ชื่อชิ้นงาน" value={assignmentForm.workName} onChange={e => setAssignmentForm({...assignmentForm, workName: e.target.value})} required className={`w-full border rounded-2xl px-4 py-3 outline-none ${theme.input}`} />
-                <input type="number" placeholder="คะแนนเก็บของชิ้นงาน (เช่น 10)" value={assignmentForm.maxScore} onChange={e => setAssignmentForm({...assignmentForm, maxScore: e.target.value})} required className={`w-full border rounded-2xl px-4 py-3 outline-none ${theme.input}`} />
-                <button type="submit" disabled={loading} className={theme.primaryButton}>บันทึกชิ้นงาน</button>
-              </form>
-            )}
-
-            {activeTab === 'scores' && scoreMode === 'individual' && (
-              <form onSubmit={submitMultipleScores} className="space-y-4">
-                <select required value={scoreForm.classLevel} onChange={e => setScoreForm({...scoreForm, classLevel: e.target.value, studentId: '', name: '', subject: ''})} className={`w-full border rounded-2xl px-4 py-3 outline-none ${theme.input}`}>
-                  <option value="">-- เลือกระดับชั้น --</option><option value="ปวช">ปวช</option><option value="ปวส">ปวส</option><option value="ป.ตรี">ป.ตรี</option>
-                </select>
-                
-                <select required value={scoreForm.subject} disabled={!scoreForm.classLevel} onChange={e => setScoreForm({...scoreForm, subject: e.target.value, studentId: '', name: ''})} className={`w-full border rounded-2xl px-4 py-3 outline-none ${theme.input}`}>
-                  <option value="">-- เลือกรายวิชา --</option>
-                  {subjectsForScoreForm.map((s: any, i: number) => <option key={i} value={s.Subject}>{s.Subject}</option>)}
-                </select>
-
+          {activeTab === 'scores' && scoreMode === 'individual' && (
+            <form onSubmit={submitMultipleScores}>
+              <LevelSelect value={scoreForm.classLevel} onChange={v => setScoreForm({...scoreForm, classLevel: v, studentId: '', name: '', subject: ''})} />
+              <SubjectSelect value={scoreForm.subject} disabled={!scoreForm.classLevel} items={subjectsForScoreForm} onChange={v => setScoreForm({...scoreForm, subject: v, studentId: '', name: ''})} />
+              <Field label="นักเรียน">
                 <select required value={scoreForm.studentId} disabled={!scoreForm.subject} onChange={e => {
                   const selectedId = e.target.value;
-                  if (!selectedId) { setScoreForm({...scoreForm, studentId: '', name: ''}); } 
+                  if (!selectedId) { setScoreForm({...scoreForm, studentId: '', name: ''}); }
                   else { const student = students.find(s => String(s.StudentID) === String(selectedId)); if (student) setScoreForm({...scoreForm, studentId: student.StudentID, name: student.Name}); }
-                }} className={`w-full border rounded-2xl px-4 py-3 outline-none ${theme.input}`}>
-                  <option value="">-- เลือกนักเรียน --</option>
+                }}>
+                  <option value="">{scoreForm.subject ? 'เลือกนักเรียน' : 'เลือกรายวิชาก่อน'}</option>
                   {filteredStudents.map((s: any, i: number) => <option key={i} value={s.StudentID}>{s.StudentID} - {s.Name}</option>)}
                 </select>
+              </Field>
+              {scoreForm.studentId && scoreForm.subject && filteredWorks.length === 0 && <p className="note">ยังไม่มีชิ้นงานในรายวิชานี้ กรุณาเพิ่มชิ้นงานก่อน</p>}
+              {scoreForm.studentId && scoreForm.subject && filteredWorks.map((w: any, i: number) => (
+                <ScorePicker key={i} title={w.WorkName} maxScore={Number(w.MaxScore || 10)}
+                  raw={multiScores[w.WorkName] || ''} rawMaxText={rawMaxScores[w.WorkName] || ''}
+                  onRaw={v => setMultiScores({...multiScores, [w.WorkName]: v})}
+                  onRawMax={v => setRawMaxScores({...rawMaxScores, [w.WorkName]: v})} />
+              ))}
+              <button type="submit" disabled={loading || filteredWorks.length === 0} className="btn btn-block sticky-action">บันทึกคะแนน</button>
+            </form>
+          )}
 
-                {scoreForm.studentId && scoreForm.subject ? (
-                  filteredWorks.length > 0 ? (
-                    <div className="mt-6 space-y-4">
-                      {filteredWorks.map((w: any, i: number) => {
-                        const maxScore = Number(w.MaxScore || 10);
-                        const rawMax = Number(rawMaxScores[w.WorkName] || maxScore);
-                        const isScaled = rawMax !== maxScore;
-                        const btnCount = Math.min(rawMax, 50);
-
-                        return (
-                          <div key={i} className={`flex flex-col p-4 rounded-2xl border ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200 shadow-sm'}`}>
-                            <div className="flex justify-between items-center mb-2">
-                              <div className="w-1/2 pr-2">
-                                <label className={`text-sm font-bold truncate block ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>{w.WorkName}</label>
-                                <p className={`text-[10px] ${theme.textMuted}`}>คะแนนเก็บ: {maxScore}</p>
-                              </div>
-                              <div className="flex items-center gap-1 w-1/2 justify-end">
-                                <div className="flex flex-col items-center w-16">
-                                  <span className={`text-[10px] ${theme.textMuted}`}>ได้</span>
-                                  <input type="number" placeholder="ดิบ" value={multiScores[w.WorkName] || ''} onChange={e => setMultiScores({...multiScores, [w.WorkName]: e.target.value})} className={`w-full border rounded-xl px-2 py-1 outline-none text-center font-bold text-blue-500 ${theme.input}`} />
-                                </div>
-                                <span className={`text-lg font-light ${theme.textMuted}`}>/</span>
-                                <div className="flex flex-col items-center w-16">
-                                  <span className={`text-[10px] ${theme.textMuted}`}>เต็มตอนตรวจ</span>
-                                  <input type="number" value={rawMaxScores[w.WorkName] || String(maxScore)} onChange={e => setRawMaxScores({...rawMaxScores, [w.WorkName]: e.target.value})} className={`w-full border rounded-xl px-2 py-1 outline-none text-center font-bold text-gray-500 ${theme.input}`} />
-                                </div>
-                              </div>
-                            </div>
-                            
-                            {isScaled && multiScores[w.WorkName] && (
-                               <div className="text-right text-xs text-green-500 font-bold mb-2 animate-pulse">
-                                 ✨ แปลงลงระบบ: {Number(((Number(multiScores[w.WorkName]) / (rawMax || 1)) * maxScore).toFixed(2))} / {maxScore} คะแนน
-                               </div>
-                            )}
-
-                            <div className="flex overflow-x-auto md:flex-wrap gap-2 pb-2 pt-2 px-1 snap-x md:snap-none [&::-webkit-scrollbar]:hidden md:[&::-webkit-scrollbar]:auto">
-                              {[...Array(btnCount + 1).keys()].map(val => (
-                                <button key={val} type="button" onClick={() => setMultiScores({...multiScores, [w.WorkName]: String(val)})}
-                                  className={`flex-shrink-0 snap-center w-11 h-11 sm:w-12 sm:h-12 rounded-full font-bold text-base sm:text-lg transition-all duration-200 ${multiScores[w.WorkName] === String(val) ? 'bg-blue-600 text-white shadow-md scale-110' : isDarkMode ? 'bg-gray-700 text-gray-300 border border-gray-600' : 'bg-gray-50 text-gray-600 border border-gray-200 hover:bg-gray-100'}`}>
-                                  {val}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className={`mt-4 p-4 text-center rounded-2xl border ${isDarkMode ? 'bg-gray-800 border-gray-700 text-gray-400' : 'bg-gray-50 border-gray-200 text-gray-500'}`}>ยังไม่มีชิ้นงานในรายวิชานี้ กรุณาเพิ่มชิ้นงานก่อน</div>
-                  )
-                ) : null}
-                <div className="pt-4"><button type="submit" disabled={loading || filteredWorks.length === 0} className={theme.primaryButton}>บันทึก / อัปเดตคะแนน</button></div>
-              </form>
-            )}
-
-            {activeTab === 'scores' && scoreMode === 'group' && (
-              <form onSubmit={submitGroupScores} className="space-y-4">
-                <select required value={groupScoreForm.classLevel} onChange={e => setGroupScoreForm({...groupScoreForm, classLevel: e.target.value, subject: '', workName: '', score: ''})} className={`w-full border rounded-2xl px-4 py-3 outline-none ${theme.input}`}>
-                  <option value="">-- เลือกระดับชั้น --</option><option value="ปวช">ปวช</option><option value="ปวส">ปวส</option><option value="ป.ตรี">ป.ตรี</option>
-                </select>
-                <select required value={groupScoreForm.subject} disabled={!groupScoreForm.classLevel} onChange={e => setGroupScoreForm({...groupScoreForm, subject: e.target.value, workName: '', score: ''})} className={`w-full border rounded-2xl px-4 py-3 outline-none ${theme.input}`}>
-                  <option value="">-- เลือกรายวิชา --</option>
-                  {subjectsForGroupForm.map((s: any, i: number) => <option key={i} value={s.Subject}>{s.Subject}</option>)}
-                </select>
-                <select required value={groupScoreForm.workName} disabled={!groupScoreForm.subject} onChange={e => setGroupScoreForm({...groupScoreForm, workName: e.target.value, score: ''})} className={`w-full border rounded-2xl px-4 py-3 outline-none ${theme.input}`}>
-                  <option value="">-- เลือกชิ้นงาน (กลุ่ม) --</option>
+          {activeTab === 'scores' && scoreMode === 'group' && (
+            <form onSubmit={submitGroupScores}>
+              <LevelSelect value={groupScoreForm.classLevel} onChange={v => setGroupScoreForm({...groupScoreForm, classLevel: v, subject: '', workName: '', score: ''})} />
+              <SubjectSelect value={groupScoreForm.subject} disabled={!groupScoreForm.classLevel} items={subjectsForGroupForm} onChange={v => setGroupScoreForm({...groupScoreForm, subject: v, workName: '', score: ''})} />
+              <Field label="ชิ้นงาน">
+                <select required value={groupScoreForm.workName} disabled={!groupScoreForm.subject} onChange={e => setGroupScoreForm({...groupScoreForm, workName: e.target.value, score: ''})}>
+                  <option value="">{groupScoreForm.subject ? 'เลือกชิ้นงาน' : 'เลือกรายวิชาก่อน'}</option>
                   {groupWorks.map((w: any, i: number) => <option key={i} value={w.WorkName}>{w.WorkName}</option>)}
                 </select>
-
-                {groupScoreForm.workName && (
-                  <>
-                    <div className={`border rounded-2xl overflow-hidden ${isDarkMode ? 'border-gray-700 bg-gray-800' : 'border-gray-200 bg-white'}`}>
-                      <div className={`p-3 border-b flex justify-between items-center ${isDarkMode ? 'bg-gray-700 border-gray-600' : 'bg-gray-50 border-gray-200'}`}>
-                        <span className={`text-sm font-bold ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}>เลือกสมาชิกกลุ่ม ({selectedStudents.length}/{filteredGroupStudents.length})</span>
-                        <button type="button" onClick={handleSelectAllStudents} className="text-sm text-blue-500 font-medium hover:underline">
-                          {selectedStudents.length === filteredGroupStudents.length ? 'ยกเลิกทั้งหมด' : 'เลือกทั้งหมด'}
-                        </button>
-                      </div>
-                      <div className="max-h-52 overflow-y-auto p-2 space-y-1">
-                        {filteredGroupStudents.map((s: any) => (
-                          <label key={s.StudentID} className={`flex items-center gap-3 p-2 rounded-xl cursor-pointer transition-colors ${isDarkMode ? 'hover:bg-gray-700 text-gray-300' : 'hover:bg-blue-50 text-gray-700'}`}>
-                            <input type="checkbox" className="w-4 h-4 text-blue-600 rounded" checked={selectedStudents.some(sel => sel.StudentID === s.StudentID)} onChange={() => handleToggleStudent(s)} />
-                            <span className="text-sm">{s.StudentID} - {s.Name}</span>
-                          </label>
-                        ))}
-                      </div>
+              </Field>
+              {groupScoreForm.workName && (
+                <>
+                  <div className="members">
+                    <div className="members-head">
+                      <strong>สมาชิกกลุ่ม {selectedStudents.length}/{filteredGroupStudents.length}</strong>
+                      <button type="button" onClick={handleSelectAllStudents} className="btn btn-text btn-sm">
+                        {selectedStudents.length === filteredGroupStudents.length ? 'ยกเลิกทั้งหมด' : 'เลือกทั้งหมด'}
+                      </button>
                     </div>
-
-                    <div className={`flex flex-col p-4 rounded-2xl border ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200 shadow-sm'}`}>
-                      {(() => {
-                        const selectedGroupWork = groupWorks.find(w => w.WorkName === groupScoreForm.workName);
-                        const groupMax = Number(selectedGroupWork?.MaxScore || 10);
-                        const rawMax = Number(groupRawMaxScore || groupMax);
-                        const isScaled = rawMax !== groupMax;
-                        const btnCount = Math.min(rawMax, 50);
-
-                        return (
-                          <>
-                            <div className="flex justify-between items-center mb-2">
-                              <div className="w-1/2 pr-2">
-                                <label className={`text-sm font-bold ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>คะแนนสำหรับกลุ่มนี้</label>
-                                <p className={`text-[10px] ${theme.textMuted}`}>คะแนนเก็บ: {groupMax}</p>
-                              </div>
-                              <div className="flex items-center gap-1 w-1/2 justify-end">
-                                <div className="flex flex-col items-center w-16">
-                                  <span className={`text-[10px] ${theme.textMuted}`}>ได้</span>
-                                  <input type="number" placeholder="ดิบ" value={groupScoreForm.score} onChange={e => setGroupScoreForm({...groupScoreForm, score: e.target.value})} className={`w-full border rounded-xl px-2 py-1 outline-none text-center font-bold text-blue-500 ${theme.input}`} />
-                                </div>
-                                <span className={`text-lg font-light ${theme.textMuted}`}>/</span>
-                                <div className="flex flex-col items-center w-16">
-                                  <span className={`text-[10px] ${theme.textMuted}`}>เต็มตอนตรวจ</span>
-                                  <input type="number" value={groupRawMaxScore} onChange={e => setGroupRawMaxScore(e.target.value)} className={`w-full border rounded-xl px-2 py-1 outline-none text-center font-bold text-gray-500 ${theme.input}`} />
-                                </div>
-                              </div>
-                            </div>
-
-                            {isScaled && groupScoreForm.score && (
-                               <div className="text-right text-xs text-green-500 font-bold mb-2 animate-pulse">
-                                 ✨ แปลงลงระบบ: {Number(((Number(groupScoreForm.score) / (rawMax || 1)) * groupMax).toFixed(2))} / {groupMax} คะแนน
-                               </div>
-                            )}
-
-                            <div className="flex overflow-x-auto md:flex-wrap gap-2 pb-2 pt-2 px-1 snap-x md:snap-none [&::-webkit-scrollbar]:hidden md:[&::-webkit-scrollbar]:auto">
-                              {[...Array(btnCount + 1).keys()].map(val => (
-                                <button key={val} type="button" onClick={() => setGroupScoreForm({...groupScoreForm, score: String(val)})}
-                                  className={`flex-shrink-0 snap-center w-11 h-11 sm:w-12 sm:h-12 rounded-full font-bold text-base sm:text-lg transition-all duration-200 ${groupScoreForm.score === String(val) ? 'bg-blue-600 text-white shadow-md scale-110' : isDarkMode ? 'bg-gray-700 text-gray-300 border border-gray-600' : 'bg-gray-50 text-gray-600 border border-gray-200 hover:bg-gray-100'}`}>
-                                  {val}
-                                </button>
-                              ))}
-                            </div>
-                          </>
-                        );
-                      })()}
+                    <div className="members-list">
+                      {filteredGroupStudents.map((s: any) => (
+                        <label key={s.StudentID} className="check-row">
+                          <input type="checkbox" checked={selectedStudents.some(sel => sel.StudentID === s.StudentID)} onChange={() => handleToggleStudent(s)} />
+                          <span>{s.StudentID} - {s.Name}</span>
+                        </label>
+                      ))}
                     </div>
-                  </>
-                )}
-                <div className="pt-4"><button type="submit" disabled={loading || selectedStudents.length === 0} className={theme.primaryButton}>บันทึกคะแนนกลุ่ม</button></div>
-              </form>
-            )}
+                  </div>
+                  <ScorePicker title="คะแนนของกลุ่มนี้" maxScore={Number(groupWork?.MaxScore || 10)}
+                    raw={groupScoreForm.score} rawMaxText={groupRawMaxScore}
+                    onRaw={v => setGroupScoreForm({...groupScoreForm, score: v})} onRawMax={setGroupRawMaxScore} />
+                </>
+              )}
+              <button type="submit" disabled={loading || selectedStudents.length === 0} className="btn btn-block sticky-action">บันทึกคะแนนกลุ่ม</button>
+            </form>
+          )}
 
-            {activeTab === 'reports' && (
-              <form className="space-y-4">
-                <select required value={reportForm.classLevel} onChange={e => setReportForm({classLevel: e.target.value, subject: '', workName: ''})} className={`w-full border rounded-2xl px-4 py-3 outline-none ${theme.input}`}>
-                  <option value="">-- เลือกระดับชั้น --</option><option value="ปวช">ปวช</option><option value="ปวส">ปวส</option><option value="ป.ตรี">ป.ตรี</option>
-                </select>
-                <select required value={reportForm.subject} disabled={!reportForm.classLevel} onChange={e => setReportForm({...reportForm, subject: e.target.value, workName: ''})} className={`w-full border rounded-2xl px-4 py-3 outline-none ${theme.input}`}>
-                  <option value="">-- เลือกรายวิชา --</option>
-                  {subjectsForReportForm.map((s: any, i: number) => <option key={i} value={s.Subject}>{s.Subject}</option>)}
-                </select>
-                
-                {reportForm.subject && (
-                  <select value={reportForm.workName} onChange={e => setReportForm({...reportForm, workName: e.target.value})} className={`w-full border rounded-2xl px-4 py-3 outline-none ${theme.input}`}>
-                    <option value="">-- เลือกชิ้นงาน (ตัวเลือกเสริม) --</option>
+          {activeTab === 'reports' && (
+            <form onSubmit={e => e.preventDefault()}>
+              <LevelSelect value={reportForm.classLevel} onChange={v => setReportForm({classLevel: v, subject: '', workName: ''})} />
+              <SubjectSelect value={reportForm.subject} disabled={!reportForm.classLevel} items={subjectsForReportForm} onChange={v => setReportForm({...reportForm, subject: v, workName: ''})} />
+              {reportForm.subject && (
+                <Field label="ชิ้นงาน (ไม่บังคับ)">
+                  <select value={reportForm.workName} onChange={e => setReportForm({...reportForm, workName: e.target.value})}>
+                    <option value="">ทุกชิ้นงาน</option>
                     {reportWorks.map((w: any, i: number) => <option key={i} value={w.WorkName}>{w.WorkName}</option>)}
                   </select>
+                </Field>
+              )}
+              <div className="actions">
+                <button type="button" onClick={handlePrintReport} disabled={loading || !reportForm.subject} className="btn i-print">พิมพ์คะแนนและเกรด</button>
+                <button type="button" onClick={handlePrintMissingWork} disabled={loading || !reportForm.subject} className="btn btn-tonal i-print">พิมพ์คนไม่ส่งงาน (ทุกชิ้น)</button>
+                {reportForm.workName && (
+                  <button type="button" onClick={handlePrintSpecificMissingWork} disabled={loading || !reportForm.workName} className="btn btn-tonal i-print">พิมพ์คนไม่ส่งงาน (เฉพาะชิ้นที่เลือก)</button>
                 )}
-                
-                <div className="flex flex-col gap-3 mt-4">
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <button type="button" onClick={handlePrintReport} disabled={loading || !reportForm.subject} className="flex-1 bg-green-600 text-white font-medium rounded-2xl p-3 hover:bg-green-700 shadow-md hover:shadow-lg transition disabled:opacity-50">
-                      📊 พิมพ์คะแนน/เกรด
-                    </button>
-                    <button type="button" onClick={handlePrintMissingWork} disabled={loading || !reportForm.subject} className="flex-1 bg-orange-500 text-white font-medium rounded-2xl p-3 hover:bg-orange-600 shadow-md hover:shadow-lg transition disabled:opacity-50">
-                      ⚠️ พิมพ์คนไม่ส่งงาน (ทุกชิ้น)
-                    </button>
-                  </div>
-                  
-                  {reportForm.workName && (
-                    <button type="button" onClick={handlePrintSpecificMissingWork} disabled={loading || !reportForm.workName} className="w-full bg-rose-600 text-white font-medium rounded-2xl p-3 hover:bg-rose-700 shadow-md hover:shadow-lg transition disabled:opacity-50">
-                      🎯 พิมพ์คนไม่ส่งงาน (เฉพาะชิ้นที่เลือก)
-                    </button>
-                  )}
-                </div>
-              </form>
-            )}
-          </div>
+              </div>
+            </form>
+          )}
+        </section>
 
-          <div className={`lg:col-span-2 p-6 rounded-3xl border transition-colors duration-300 ${theme.card}`}>
-            <h2 className="text-lg font-semibold mb-5">
-              {activeTab === 'students' ? 'รายชื่อนักเรียนทั้งหมด (ส่วนกลาง)' 
-               : activeTab === 'subjects' ? 'วิชาของฉัน' 
-               : activeTab === 'assignments' ? (assignmentForm.subject ? `ชิ้นงานของวิชา: ${assignmentForm.subject}` : 'ชิ้นงานทั้งหมดของฉัน')
-               : activeTab === 'reports' ? (reportForm.subject ? `ตัวอย่างคะแนนวิชา: ${reportForm.subject}` : 'ตัวอย่างข้อมูลคะแนน') 
-               : (scoreMode === 'individual' && scoreForm.subject ? `คะแนนของวิชา: ${scoreForm.subject}` : scoreMode === 'group' && groupScoreForm.subject ? `คะแนนของวิชา: ${groupScoreForm.subject}` : 'คะแนนล่าสุดของฉัน')}
-            </h2>
-            <div className="overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-700">
-              <table className="w-full text-left border-collapse">
+        <section className="card">
+          <div className="list-head">
+            <h2>{listTitle}</h2>
+            <span className="badge">{rowCount} รายการ</span>
+          </div>
+          {rowCount === 0 ? <p className="empty">ยังไม่มีข้อมูล</p> : (
+            <div className="table-wrap">
+              <table className="stack">
                 {activeTab === 'students' && (
                   <>
-                    <thead><tr className={`text-sm border-b ${theme.tableHead}`}><th className="p-4 font-medium">ระดับชั้น</th><th className="p-4 font-medium">รหัสนักเรียน</th><th className="p-4 font-medium">ชื่อ-นามสกุล</th><th className="p-4 font-medium text-center">จัดการ</th></tr></thead>
-                    <tbody className="text-sm">
-                      {tableStudents.length === 0 ? <tr><td colSpan={4} className={`text-center p-8 ${theme.textMuted}`}>ยังไม่มีข้อมูล</td></tr> : 
-                        tableStudents.map((row: any, i: number) => (
-                          <tr key={i} className={`border-b transition-colors ${theme.tableRow}`}>
-                            <td className="p-4">{row.ClassLevel}</td><td className="p-4">{row.StudentID}</td><td className="p-4">{row.Name}</td>
-                            <td className="p-4 text-center"><button onClick={() => handleDeleteStudent(row.StudentID, row.Name)} className="text-red-500 hover:text-white font-medium py-1.5 px-3 rounded-full hover:bg-red-500 transition">ลบ</button></td>
-                          </tr>
-                        ))}
+                    <thead><tr><th>ระดับชั้น</th><th>รหัสนักเรียน</th><th>ชื่อ-นามสกุล</th><th>จัดการ</th></tr></thead>
+                    <tbody>
+                      {tableStudents.map((row: any, i: number) => (
+                        <tr key={i}>
+                          <td data-label="ระดับชั้น">{row.ClassLevel}</td><td data-label="รหัสนักเรียน">{row.StudentID}</td><td data-label="ชื่อ-นามสกุล">{row.Name}</td>
+                          <td data-label="จัดการ"><button type="button" onClick={() => handleDeleteStudent(row.StudentID, row.Name)} className="btn btn-danger-text btn-sm i-delete">ลบ</button></td>
+                        </tr>
+                      ))}
                     </tbody>
                   </>
                 )}
                 {activeTab === 'subjects' && (
                   <>
-                    <thead><tr className={`text-sm border-b ${theme.tableHead}`}><th className="p-4 font-medium">ระดับชั้น</th><th className="p-4 font-medium">รายวิชา</th><th className="p-4 font-medium text-center">จัดการ</th></tr></thead>
-                    <tbody className="text-sm">
-                      {tableMySubjects.length === 0 ? <tr><td colSpan={3} className={`text-center p-8 ${theme.textMuted}`}>ยังไม่มีข้อมูล</td></tr> : 
-                        tableMySubjects.map((row: any, i: number) => (
-                          <tr key={i} className={`border-b transition-colors ${theme.tableRow}`}>
-                            <td className="p-4">{row.ClassLevel}</td><td className="p-4">{row.Subject}</td>
-                            <td className="p-4 text-center"><button onClick={() => handleDeleteSubject(row.ClassLevel, row.Subject)} className="text-red-500 hover:text-white font-medium py-1.5 px-3 rounded-full hover:bg-red-500 transition">ลบ</button></td>
-                          </tr>
-                        ))}
+                    <thead><tr><th>ระดับชั้น</th><th>รายวิชา</th><th>จัดการ</th></tr></thead>
+                    <tbody>
+                      {tableMySubjects.map((row: any, i: number) => (
+                        <tr key={i}>
+                          <td data-label="ระดับชั้น">{row.ClassLevel}</td><td data-label="รายวิชา">{row.Subject}</td>
+                          <td data-label="จัดการ"><button type="button" onClick={() => handleDeleteSubject(row.ClassLevel, row.Subject)} className="btn btn-danger-text btn-sm i-delete">ลบ</button></td>
+                        </tr>
+                      ))}
                     </tbody>
                   </>
                 )}
                 {activeTab === 'assignments' && (
                   <>
-                    <thead><tr className={`text-sm border-b ${theme.tableHead}`}><th className="p-4 font-medium">ระดับชั้น</th><th className="p-4 font-medium">รายวิชา</th><th className="p-4 font-medium">ชื่อชิ้นงาน</th><th className="p-4 font-medium text-center">คะแนนเก็บ</th><th className="p-4 font-medium text-center w-32">จัดการ</th></tr></thead>
-                    <tbody className="text-sm">
-                      {filteredTableAssignments.length === 0 ? <tr><td colSpan={5} className={`text-center p-8 ${theme.textMuted}`}>ยังไม่มีข้อมูล</td></tr> : 
-                        filteredTableAssignments.map((row: any, i: number) => (
-                          <tr key={i} className={`border-b transition-colors ${theme.tableRow}`}>
-                            <td className="p-4">{row.ClassLevel}</td><td className="p-4">{row.Subject}</td><td className="p-4">{row.WorkName}</td>
-                            <td className="p-4 text-center font-bold text-blue-500">{row.MaxScore || 10}</td>
-                            <td className="p-4 text-center">
-                              <div className="flex justify-center items-center gap-2">
-                                <button onClick={() => handleEditAssignment(row.ClassLevel, row.Subject, row.WorkName, row.MaxScore)} className="text-blue-500 hover:text-white font-medium py-1.5 px-3 rounded-full hover:bg-blue-500 transition">แก้ไข</button>
-                                <button onClick={() => handleDeleteAssignment(row.ClassLevel, row.Subject, row.WorkName)} className="text-red-500 hover:text-white font-medium py-1.5 px-3 rounded-full hover:bg-red-500 transition">ลบ</button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
+                    <thead><tr><th>ระดับชั้น</th><th>รายวิชา</th><th>ชื่อชิ้นงาน</th><th className="num">คะแนนเก็บ</th><th>จัดการ</th></tr></thead>
+                    <tbody>
+                      {filteredTableAssignments.map((row: any, i: number) => (
+                        <tr key={i}>
+                          <td data-label="ระดับชั้น">{row.ClassLevel}</td><td data-label="รายวิชา">{row.Subject}</td><td data-label="ชื่อชิ้นงาน">{row.WorkName}</td>
+                          <td data-label="คะแนนเก็บ" className="num">{row.MaxScore || 10}</td>
+                          <td data-label="จัดการ">
+                            <div className="row-actions">
+                              <button type="button" onClick={() => handleEditAssignment(row.ClassLevel, row.Subject, row.WorkName, row.MaxScore)} className="btn btn-text btn-sm i-edit">แก้ไข</button>
+                              <button type="button" onClick={() => handleDeleteAssignment(row.ClassLevel, row.Subject, row.WorkName)} className="btn btn-danger-text btn-sm i-delete">ลบ</button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </>
                 )}
                 {(activeTab === 'scores' || activeTab === 'reports') && (
                   <>
-                    <thead><tr className={`text-sm border-b whitespace-nowrap ${theme.tableHead}`}><th className="p-4 font-medium">ชั้น</th><th className="p-4 font-medium">ชื่อ</th><th className="p-4 font-medium">วิชา/ชิ้นงาน</th><th className="p-4 font-medium text-right">คะแนน</th>{activeTab === 'scores' && <th className="p-4 font-medium text-center">จัดการ</th>}</tr></thead>
-                    <tbody className="text-sm">
-                      {filteredTableScores.length === 0 ? <tr><td colSpan={5} className={`text-center p-8 ${theme.textMuted}`}>ยังไม่มีข้อมูลคะแนน</td></tr> : 
-                        filteredTableScores.map((row: any, i: number) => (
-                          <tr key={i} className={`border-b transition-colors ${theme.tableRow}`}>
-                            <td className="p-4 whitespace-nowrap">{row.ClassLevel}</td>
-                            <td className="p-4 whitespace-nowrap">{row.Name}</td>
-                            <td className={`p-4 whitespace-nowrap text-xs ${theme.textMuted}`}><b>{row.Subject}</b><br/>{row.WorkName}</td>
-                            <td className="p-4 text-right font-bold text-blue-500 text-base">{row.Score}</td>
-                            {activeTab === 'scores' && <td className="p-4 text-center"><button onClick={() => handleDeleteScore(row.StudentID, row.Name, row.Subject, row.WorkName)} className="text-red-500 hover:text-white font-medium py-1.5 px-3 rounded-full hover:bg-red-500 transition">ยกเลิก</button></td>}
-                          </tr>
-                        ))}
+                    <thead><tr><th>ชั้น</th><th>ชื่อ</th><th>วิชา / ชิ้นงาน</th><th className="num">คะแนน</th>{activeTab === 'scores' && <th>จัดการ</th>}</tr></thead>
+                    <tbody>
+                      {filteredTableScores.map((row: any, i: number) => (
+                        <tr key={i}>
+                          <td data-label="ชั้น">{row.ClassLevel}</td>
+                          <td data-label="ชื่อ">{row.Name}</td>
+                          <td data-label="วิชา / ชิ้นงาน"><span><strong>{row.Subject}</strong><br />{row.WorkName}</span></td>
+                          <td data-label="คะแนน" className="num">{row.Score}</td>
+                          {activeTab === 'scores' && <td data-label="จัดการ"><button type="button" onClick={() => handleDeleteScore(row.StudentID, row.Name, row.Subject, row.WorkName)} className="btn btn-danger-text btn-sm i-delete">ลบคะแนน</button></td>}
+                        </tr>
+                      ))}
                     </tbody>
                   </>
                 )}
               </table>
             </div>
-          </div>
-        </div>
-      </div>
-    </div>
+          )}
+        </section>
+      </main>
+    </>
   );
 }
