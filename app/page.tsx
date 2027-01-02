@@ -74,6 +74,7 @@ function ScorePicker({ title, maxScore, raw, rawMaxText, onRaw, onRawMax }: { ti
 }
 
 export default function Dashboard() {
+  const EXAM_API_URL = 'https://script.google.com/macros/s/AKfycbwLh53iiYjMuFX_QYPAI92w7P2ZoWQ8mSixp-3mll9YOmcJa75e2V0pP9iRaafI1B6oVg/exec'; // ระบบข้อสอบ: ใช้อ่านที่มาของคะแนน
   const API_URL = "https://script.google.com/macros/s/AKfycbwigSuwpf6tU5EOQr6o2Nqk4Di9-WfUNtq69Zhsi2LK-8E7C1MNxBTAQJL63bCignv65A/exec"; 
 
   const [isDarkMode, setIsDarkMode] = useState(false);
@@ -196,8 +197,32 @@ export default function Dashboard() {
     setTimeout(() => setToast({ show: false, message: '', type: 'success' }), 3000);
   };
 
+  // รายการคะแนนที่ระบบข้อสอบโอนมา ใช้บอกที่มาของคะแนน (null = อ่านไม่ได้ จึงไม่แสดงป้าย)
+  const [transferred, setTransferred] = useState<Map<string, { score: number; at: string }> | null>(null);
+  const sourceKey = (...v: any[]) => v.map(x => String(x ?? '').replace(/\s+/g, '').toLowerCase()).join('|');
+
+  const fetchTransferred = async () => {
+    try {
+      const data = await (await fetch(EXAM_API_URL + '?action=getTransferred')).json();
+      if (data.status !== 'success') throw new Error(data.message);
+      setTransferred(new Map(data.data.map((r: any[]) => [sourceKey(r[0], r[2], r[3], r[4]), { score: Number(r[5]), at: String(r[6] || '') }])));
+    } catch (error) {
+      console.warn('อ่านที่มาของคะแนนไม่ได้:', error);
+      setTransferred(null);
+    }
+  };
+
+  const sourceBadge = (row: any) => {
+    if (!transferred) return null;
+    const t = transferred.get(sourceKey(row.StudentID, row.Subject, row.WorkName, row.TeacherName));
+    if (!t) return <span className="badge i-edit">ครูบันทึกเอง</span>;
+    if (Number(row.Score) === t.score) return <span className="badge badge-ok i-quiz" title={t.at ? `โอนเมื่อ ${t.at}` : undefined}>จากระบบข้อสอบ</span>;
+    return <span className="badge badge-warn i-edit">ครูแก้ไข (ผลสอบ {t.score})</span>;
+  };
+
   const fetchAllData = async () => {
     setLoading(true);
+    fetchTransferred();
     try {
       const res = await fetch(API_URL);
       const data = await res.json();
@@ -851,7 +876,7 @@ export default function Dashboard() {
                     </div>
                     <ul className="score-list">
                       {g.scores.map((row: any, idx: number) => (
-                        <li key={idx}><span>{row.WorkName}</span><strong>{row.Score}</strong></li>
+                        <li key={idx}><span>{row.WorkName}<small>{sourceBadge(row)}</small></span><strong>{row.Score}</strong></li>
                       ))}
                     </ul>
                   </section>
@@ -914,7 +939,7 @@ export default function Dashboard() {
 
       <nav className="tabs main-nav" aria-label="เมนูครู">
         {TABS.map(tab => (
-          <button key={tab.id} type="button" aria-current={activeTab === tab.id ? 'page' : undefined} onClick={() => setActiveTab(tab.id)} className={`tab ${tab.icon} ${activeTab === tab.id ? 'active' : ''}`}>{tab.label}</button>
+          <button key={tab.id} type="button" aria-current={activeTab === tab.id ? 'page' : undefined} onClick={() => { setActiveTab(tab.id); if (tab.id === 'reports') fetchAllData(); }} className={`tab ${tab.icon} ${activeTab === tab.id ? 'active' : ''}`}>{tab.label}</button>
         ))}
       </nav>
 
@@ -1098,7 +1123,7 @@ export default function Dashboard() {
                 )}
                 {(activeTab === 'scores' || activeTab === 'reports') && (
                   <>
-                    <thead><tr><th>ชั้น</th><th>ชื่อ</th><th>วิชา / ชิ้นงาน</th><th className="num">คะแนน</th>{activeTab === 'scores' && <th>จัดการ</th>}</tr></thead>
+                    <thead><tr><th>ชั้น</th><th>ชื่อ</th><th>วิชา / ชิ้นงาน</th><th className="num">คะแนน</th>{transferred && <th>ที่มา</th>}{activeTab === 'scores' && <th>จัดการ</th>}</tr></thead>
                     <tbody>
                       {filteredTableScores.map((row: any, i: number) => (
                         <tr key={i}>
@@ -1106,6 +1131,7 @@ export default function Dashboard() {
                           <td data-label="ชื่อ">{row.Name}</td>
                           <td data-label="วิชา / ชิ้นงาน"><span><strong>{row.Subject}</strong><br />{row.WorkName}</span></td>
                           <td data-label="คะแนน" className="num">{row.Score}</td>
+                          {transferred && <td data-label="ที่มา">{sourceBadge(row)}</td>}
                           {activeTab === 'scores' && <td data-label="จัดการ"><button type="button" onClick={() => handleDeleteScore(row.StudentID, row.Name, row.Subject, row.WorkName)} className="btn btn-danger-text btn-sm i-delete">ลบคะแนน</button></td>}
                         </tr>
                       ))}
