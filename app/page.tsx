@@ -205,6 +205,7 @@ export default function Dashboard() {
       setStudents(data.students || []);
       setSubjects(data.subjects || []);
       setAssignments(data.assignments || []);
+      return data;
     } catch (error) {
       console.error("Error fetching data:", error);
     } finally {
@@ -212,23 +213,16 @@ export default function Dashboard() {
     }
   };
 
-  const handleSearch = (e: any) => {
+  const handleSearch = async (e: any) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
-    setLoading(true);
-    setTimeout(() => {
-      const foundStudent = students.find(s => String(s.StudentID) === String(searchQuery.trim()));
-      if (foundStudent) {
-        setSearchedStudent(foundStudent);
-        const sScores = scores.filter(sc => String(sc.StudentID) === String(foundStudent.StudentID));
-        setStudentScores(sScores);
-      } else {
-        setSearchedStudent(null);
-        setStudentScores([]);
-        alert("ไม่พบข้อมูลนักเรียน กรุณาตรวจสอบรหัสอีกครั้ง");
-      }
-      setLoading(false);
-    }, 500); 
+    // โหลดใหม่ทุกครั้งที่ค้นหา เพื่อให้เห็นคะแนนที่เพิ่งเข้า ถ้าโหลดไม่ได้ใช้ข้อมูลเดิม
+    const data = await fetchAllData();
+    const id = searchQuery.trim();
+    const foundStudent = (data?.students || students).find((s: any) => String(s.StudentID) === id);
+    setSearchedStudent(foundStudent || null);
+    setStudentScores(foundStudent ? (data?.scores || scores).filter((sc: any) => String(sc.StudentID) === id) : []);
+    if (!foundStudent) alert("ไม่พบข้อมูลนักเรียน กรุณาตรวจสอบรหัสอีกครั้ง");
   };
 
   const handleLoginSubmit = async (e: any) => {
@@ -1049,7 +1043,10 @@ export default function Dashboard() {
         <section className="card">
           <div className="list-head">
             <h2>{listTitle}</h2>
-            <span className="badge">{rowCount} รายการ</span>
+            <div className="list-tools">
+              <span className="badge">{rowCount} รายการ</span>
+              <button type="button" onClick={() => fetchAllData()} disabled={loading} className="btn btn-text btn-sm i-refresh">โหลดใหม่</button>
+            </div>
           </div>
           {rowCount === 0 ? <p className="empty">ยังไม่มีข้อมูล</p> : (
             <div className="table-wrap">
